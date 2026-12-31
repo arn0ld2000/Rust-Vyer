@@ -1,12 +1,13 @@
 # Rust-Vyer
 
-**Byggd för stora timelapse-arkiv. Extremt snabb, open source och bara en enda exe-fil: ingen installation.**
+**En extremt liten, snabb och bra bildvisare, suverän för timelapse-arkiv.**
 
 ### [⬇ Ladda ner rust-vyer.exe](../../releases/latest/download/rust-vyer.exe)
 
-- **Ingen installation.** Ladda ner filen och dubbelklicka. Inget annat behöver installeras.
-- **Extremt snabbt.** Skrivet i Rust.
-- **Gjort för timelapse.** Spela upp tusentals bilder, hoppa mellan dagar och samma klockslag.
+- **Extremt liten.** En enda exe-fil på cirka 13 MB. Ingen installation: ladda ner och dubbelklicka.
+- **Snabb.** Skriven i Rust. Bläddra och spela upp i upp till 50 bilder per sekund.
+- **Suverän för timelapse.** Hoppa mellan dagar, jämför samma klockslag och loopa hela arkivet.
+- **Bra bildvisare även i övrigt.** Miniatyrer, filträd, all bildinfo, betyg och beskärning.
 - **Open source.** Fri programvara under GPL-3.0.
 
 Kräver Windows 10 eller 11 (64-bit) och vanlig grafikdrivrutin med OpenGL. Filen är inte signerad, så Windows
