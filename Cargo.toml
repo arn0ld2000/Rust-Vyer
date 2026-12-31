@@ -1,0 +1,87 @@
+[package]
+name = "rust-vyer"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Snabb bildvisare med nomacs utseende och kortkommandon"
+
+[dependencies]
+eframe = { version = "0.38.1", default-features = false, features = ["glow", "default_fonts", "wayland", "x11"] }
+egui = { version = "0.38.1", default-features = false }
+image = { version = "0.25.10", default-features = false, features = ["png", "gif", "webp", "tiff", "bmp", "ico", "tga", "qoi", "hdr", "exr", "pnm", "dds", "ff", "jpeg"] }
+zune-jpeg = "0.5"
+zune-core = "0.5"
+kamadak-exif = "0.6.2"
+jxl-oxide = { version = "0.12.6", default-features = false }
+resvg = "0.51.0"
+rfd = "0.18.0"
+arboard = "3.7.0"
+raw-window-handle = "0.6"
+trash = "5.4.2"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62.2", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Graphics_Imaging",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Time",
+    "Win32_System_Variant",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+# Litet som grund ("s"). Det som avkodar och ritar bilder byggs för fart i listan under.
+# Använd inte panic = "abort": en trasig bild skulle då stänga hela programmet.
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+strip = true
+debug = false
+
+[profile.release.package]
+bytemuck = { opt-level = 3 }
+color_quant = { opt-level = 3 }
+crc32fast = { opt-level = 3 }
+ecolor = { opt-level = 3 }
+emath = { opt-level = 3 }
+epaint = { opt-level = 3 }
+exr = { opt-level = 3 }
+fdeflate = { opt-level = 3 }
+flate2 = { opt-level = 3 }
+gif = { opt-level = 3 }
+half = { opt-level = 3 }
+hashbrown = { opt-level = 3 }
+image = { opt-level = 3 }
+image-webp = { opt-level = 3 }
+jxl-bitstream = { opt-level = 3 }
+jxl-coding = { opt-level = 3 }
+jxl-color = { opt-level = 3 }
+jxl-frame = { opt-level = 3 }
+jxl-grid = { opt-level = 3 }
+jxl-image = { opt-level = 3 }
+jxl-jbr = { opt-level = 3 }
+jxl-modular = { opt-level = 3 }
+jxl-oxide = { opt-level = 3 }
+jxl-oxide-common = { opt-level = 3 }
+jxl-render = { opt-level = 3 }
+jxl-threadpool = { opt-level = 3 }
+jxl-vardct = { opt-level = 3 }
+lebe = { opt-level = 3 }
+memchr = { opt-level = 3 }
+miniz_oxide = { opt-level = 3 }
+moxcms = { opt-level = 3 }
+png = { opt-level = 3 }
+pxfm = { opt-level = 3 }
+qoi = { opt-level = 3 }
+simd-adler32 = { opt-level = 3 }
+tiff = { opt-level = 3 }
+weezl = { opt-level = 3 }
+zune-core = { opt-level = 3 }
+zune-inflate = { opt-level = 3 }
+zune-jpeg = { opt-level = 3 }
+rust-vyer = { opt-level = 3 }
