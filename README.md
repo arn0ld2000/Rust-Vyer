@@ -1,6 +1,6 @@
 # Rust-Vyer
 
-**Det bästa programmet för att se timelapse-arkiv. Extremt snabbt, open source och bara en enda exe-fil: ingen installation.**
+**Byggd för stora timelapse-arkiv. Extremt snabb, open source och bara en enda exe-fil: ingen installation.**
 
 ### [⬇ Ladda ner rust-vyer.exe](../../releases/latest/download/rust-vyer.exe)
 
