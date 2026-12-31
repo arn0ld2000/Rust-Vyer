@@ -4,6 +4,16 @@ En liten och snabb bildvisare skriven i Rust. Kortkommandon och funktioner följ
 En enda exe-fil, ingen installation. Ladda ner `rust-vyer.exe` under
 [Releases](../../releases/latest). Filen är inte signerad, så Windows SmartScreen kan varna första gången.
 
+![Bildvisning med spelaren](docs/1-visning.jpg)
+
+| Info och betyg | Högerklicksmeny |
+| --- | --- |
+| ![Info](docs/2-info.jpg) | ![Meny](docs/3-meny.jpg) |
+
+![Filträd och miniatyrer](docs/4-miniatyrer.jpg)
+
+Fotona i skärmbilderna kommer från [Unsplash](https://unsplash.com) via [Lorem Picsum](https://picsum.photos).
+
 ## Användning
 
 Starta `rust-vyer.exe`, dra en bild till fönstret, eller kör `rust-vyer.exe bild.jpg`.
