@@ -1,100 +1,109 @@
 # Rust-Vyer
 
-**En extremt liten, snabb och bra bildvisare, suverän för timelapse-arkiv.**
+**Built for large timelapse archives. Extremely fast, open source and just one single exe file.**
 
-### [⬇ Ladda ner rust-vyer.exe](../../releases/latest/download/rust-vyer.exe)
+[Svenska](README.sv.md)
 
-- **Extremt liten.** En enda exe-fil på cirka 13 MB. Ingen installation: ladda ner och dubbelklicka.
-- **Snabb.** Skriven i Rust. Bläddra och spela upp i upp till 50 bilder per sekund.
-- **Suverän för timelapse.** Hoppa mellan dagar, jämför samma klockslag och loopa hela arkivet.
-- **Bra bildvisare även i övrigt.** Miniatyrer, filträd, all bildinfo, betyg och beskärning.
-- **Open source.** Fri programvara under GPL-3.0.
+### [⬇ Download rust-vyer.exe](../../releases/latest/download/rust-vyer.exe)
 
-Kräver Windows 10 eller 11 (64-bit) och vanlig grafikdrivrutin med OpenGL. Filen är inte signerad, så Windows
-SmartScreen kan varna första gången: klicka **More info** och **Run anyway**.
+Rust-Vyer is an image viewer for Windows, written in Rust. It was made for browsing thousands of timelapse
+frames stored in one folder per day, and it works just as well for everyday photos. It looks and behaves much
+like [nomacs](https://nomacs.org), but is a separate, much smaller program and not affiliated with the nomacs
+project. The menus and buttons are in English.
 
-Kortkommandon och funktioner följer [nomacs](https://nomacs.org).
+## Why
 
-![Bildvisning med spelaren](docs/1-visning.jpg)
+- **Small.** One portable exe of about 13 MB. No installer: download it and double-click.
+- **Quick to start.** The window appears in about 30 ms on the developer's PC.
+- **Smooth playback.** Up to 50 frames per second. Measured 48 frames per second with 4K test images.
+- **Made for timelapse.** Jump between days, compare the same time of day, loop the whole archive.
+- **A full viewer too.** Thumbnails, folder tree, file information, star ratings, rotate, crop and resize.
 
-| Info och betyg | Högerklicksmeny |
+![Viewing an image with the player](docs/1-visning.jpg)
+
+| Information and rating | Context menu |
 | --- | --- |
-| ![Info](docs/2-info.jpg) | ![Meny](docs/3-meny.jpg) |
+| ![Information](docs/2-info.jpg) | ![Menu](docs/3-meny.jpg) |
 
-![Filträd och miniatyrer](docs/4-miniatyrer.jpg)
+![Folder tree and thumbnails](docs/4-miniatyrer.jpg)
 
-Fotona i skärmbilderna kommer från [Unsplash](https://unsplash.com) via [Lorem Picsum](https://picsum.photos).
+Photos in the screenshots are from [Unsplash](https://unsplash.com) via [Lorem Picsum](https://picsum.photos).
 
-## Användning
+## Requirements
 
-Starta `rust-vyer.exe`, dra en bild till fönstret, eller kör `rust-vyer.exe bild.jpg`.
+Windows 10 or 11 (64-bit) and a normal graphics driver with OpenGL. The file is not signed, so Windows
+SmartScreen may warn the first time: click **More info** and **Run anyway**.
 
-- Inställningarna sparas i `rust-vyer.json` bredvid exe-filen. Går mappen inte att skriva till används
-  `%APPDATA%\rust-vyer`.
-- Miniatyrer mellanlagras i `%TEMP%\rust-vyer-miniatyrer` (högst 200 MB). Mappen kan raderas när som helst.
-- Alla kortkommandon: `Ctrl+K`.
-- Bildspel/timelapse: Play eller mellanslag. Hastigheten (5 s/bild till 50 bilder/s) väljs i spelaren längst ner.
-- Knappen längst till höger i spelaren tar med alla undermappar (t.ex. en mapp per dygn).
-- Knapparna uppe till höger göms när musen är stilla, spelaren visas när musen närmar sig den.
-  `Ctrl+B` håller båda framme. Menyerna finns under ☰ och på högerklick.
-- Dra i bilden för att flytta fönstret. Är bilden inzoomad flyttas i stället bilden.
-- `Ctrl+1` ger fönstret bildens verkliga storlek och `Ctrl+0` gör det så stort skärmen tillåter.
-- `I` visar allt om filen (EXIF, GPS, textfält i JPEG och PNG).
-- Stjärnbetyg: tangent `1`–`5` (`0` tar bort) eller klick i informationspanelen. Sparas i filen
-  (bara JPEG) utan att bilden kodas om.
-- Ligger bilderna i en mapp per dag: `Alt+←/→` byter dag och `Alt+T` visar samma klockslag varje dag.
-- Utan fil öppnas senast visade bild (kan stängas av i inställningarna).
-- File Explorer visar hela datorn eller en vald mapp (rullgardinen, eller högerklick på en mapp).
-  Ett klick på en mapp visar miniatyrerna, pilen fäller ut den. Efter ett klick i panelen styr
-  piltangenterna trädet. Panelen kan gömmas automatiskt och visas vid vänsterkanten.
+## Using it
 
-## Format
+Start `rust-vyer.exe`, drag an image into the window, or run `rust-vyer.exe picture.jpg`.
 
-| Format | Läses med |
+| Action | How |
 |---|---|
-| JPEG, PNG, GIF, WebP, TIFF, BMP, ICO, TGA, QOI, HDR, EXR, PNM, DDS, Farbfeld | inbyggt |
-| JPEG XL, SVG, PSD/PSB (sammanslagen bild) | inbyggt |
-| RAW (NEF, CR2, ARW, DNG, ORF, RW2 …) | kamerans inbäddade JPEG, inte framkallad rådata |
-| HEIC, AVIF, JPEG XR | Windows egna kodekar, kräver tilläggen från Microsoft Store. Bara på Windows |
+| Play or pause | `Space` or the Play button. Speed from 5 s per frame to 50 frames per second |
+| Previous / next image | `←` `→` |
+| Previous / next day | `Alt` + `←` `→` |
+| Same time of day, every day | `Alt` + `T` |
+| Include all subfolders | the rightmost button in the player |
+| Zoom | mouse wheel, `↑` `↓` |
+| Fullscreen | `F11` |
+| File information (EXIF, GPS, text fields) | `I` |
+| Rate with stars | `1`–`5`, `0` removes the rating |
+| All shortcuts | `Ctrl` + `K` |
 
-Sparar till JPEG, PNG, WebP, TIFF, BMP, TGA, QOI, GIF, ICO och PPM. Rotation och spegling av JPEG sparas utan
-kvalitetsförlust (bara EXIF-orienteringen ändras).
+- Drag the image to move the window. When zoomed in, dragging moves the image instead.
+- The buttons hide when the mouse is still. `Ctrl+B` keeps them visible. Menus are under ☰ and on right-click.
+- Star ratings are written into the JPEG file itself, without re-encoding the image.
+- Settings are saved in `rust-vyer.json` next to the exe, or in `%APPDATA%\rust-vyer` if that folder is read-only.
+- Thumbnails are cached in `%TEMP%\rust-vyer-miniatyrer` (at most 200 MB) and can be deleted at any time.
 
-## Bygga på Windows
+## Memory use
 
-Kräver bara [rustup](https://rustup.rs) med GNU-varianten (`stable-x86_64-pc-windows-gnu`). Inga
-Microsoft-byggverktyg.
+Measured on the developer's PC (AMD integrated graphics): about 180 MB with no image and about 220 MB with a
+4K image. Most of it is the graphics driver. Neighbouring images are preloaded, up to 256 MB, so it grows
+while you browse or play.
 
-    powershell -ExecutionPolicy Bypass -File bygg.ps1          # bygger target\release\rust-vyer.exe
-    powershell -ExecutionPolicy Bypass -File bygg.ps1 -Test    # kör testerna
+## Formats
 
-Skriptet hämtar komponenten `llvm-tools` om den saknas.
-
-## Bygga på Linux och macOS
-
-    cargo test --release
-    cargo build --release
-
-Koden är skriven för att fungera där, men är inte provad.
-
-## Finns inte (jämfört med nomacs)
-
-Sync mellan fönster, insticksprogram, batchbearbetning, utskrift, ramlöst läge, färgprofiler (ICC), övertoning
-mellan bilder.
-
-## Uppbyggnad
-
-| Fil | Innehåll |
+| Format | Read by |
 |---|---|
-| `app.rs` | tillstånd, flikar och kommandon |
-| `ram.rs` | svävande knappar, menyer, filträd, dialogrutor |
-| `bildyta.rs` | bilden, panelerna ovanpå och miniatyrvyerna |
-| `vy.rs` | matematiken för zoom och panorering |
-| `fonster.rs` | fönstrets läge på skärmen och ägare till filrutorna |
-| `loader.rs` | bakgrundstrådar, förladdning och cache |
-| `decode.rs`, `psd.rs`, `raw.rs`, `wic.rs` | avkodning |
-| `edit.rs` | redigering och sparande |
+| JPEG, PNG, GIF, WebP, TIFF, BMP, ICO, TGA, QOI, HDR, EXR, PNM, DDS, Farbfeld | built in |
+| JPEG XL, SVG, PSD/PSB (flattened image) | built in |
+| RAW (NEF, CR2, ARW, DNG, ORF, RW2 …) | the camera's embedded JPEG, not developed raw data |
+| HEIC, AVIF, JPEG XR | Windows codecs, needs the extensions from Microsoft Store |
 
-## Licens
+Saves to JPEG, PNG, WebP, TIFF, BMP, TGA, QOI, GIF, ICO and PPM. Rotating and flipping a JPEG is lossless
+(only the EXIF orientation changes).
 
-GPL-3.0-or-later. Funktioner och kortkommandon bygger på nomacs, som har samma licens. Ikonerna är egna. Se `LICENSE`.
+## Not included (compared with nomacs)
+
+Syncing between windows, plugins, batch processing, printing, frameless mode, colour profiles (ICC) and
+crossfade between images.
+
+## Building
+
+On Windows you only need [rustup](https://rustup.rs) with the GNU toolchain
+(`stable-x86_64-pc-windows-gnu`), no Microsoft build tools.
+
+    powershell -ExecutionPolicy Bypass -File bygg.ps1          # builds dist\rust-vyer.exe
+    powershell -ExecutionPolicy Bypass -File bygg.ps1 -Test    # runs the tests
+
+The code is written to also build on Linux and macOS with `cargo build --release`, but that is untested.
+
+The source code and its comments are in Swedish.
+
+| File | Contents |
+|---|---|
+| `app.rs` | state, tabs and commands |
+| `ram.rs` | floating buttons, menus, folder tree, dialogs |
+| `bildyta.rs` | the image, overlay panels and thumbnail views |
+| `vy.rs` | zoom and pan maths |
+| `fonster.rs` | window position and file dialog ownership |
+| `loader.rs` | background threads, preloading and caches |
+| `decode.rs`, `psd.rs`, `raw.rs`, `wic.rs` | decoding |
+| `edit.rs` | editing and saving |
+
+## License
+
+GPL-3.0-or-later. Features and keyboard shortcuts are modelled on nomacs, which has the same license. The icons
+are original. See `LICENSE`.
