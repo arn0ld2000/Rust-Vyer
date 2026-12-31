@@ -101,8 +101,6 @@ impl App {
                 opt = TextureOptions::NEAREST;
             } else if skala > 2.0 {
                 opt.magnification = TextureFilter::Nearest;
-            } else if skala < 0.5 && self.flik().visad.as_ref().is_some_and(|v| v.1.rutor.is_empty()) {
-                opt.mipmap_mode = Some(TextureFilter::Linear);
             }
             let p = ui.painter_at(o);
             if self.inst.rutmonster {
@@ -110,7 +108,7 @@ impl App {
             }
             // Hela skärmpunkter ger skarpast bild i 100 %.
             let r0 = pos2((r.min.x * ppp).round() / ppp, (r.min.y * ppp).round() / ppp);
-            for (d, t) in &self.textur(ui.ctx(), &px, opt).delar {
+            for (d, t) in &self.textur(ui.ctx(), &px, opt, skala).delar {
                 let d = Rect::from_min_max(r0 + d.min.to_vec2() * skala / ppp, r0 + d.max.to_vec2() * skala / ppp);
                 p.image(t.id(), d, Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0)), Color32::WHITE);
             }

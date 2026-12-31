@@ -183,6 +183,7 @@ pub enum Dialog {
 pub struct Textur {
     kalla: Arc<ColorImage>,
     opt: TextureOptions,
+    delning: usize,
     pub delar: Vec<(Rect, TextureHandle)>,
 }
 
@@ -1483,21 +1484,31 @@ impl App {
     // ---- texturer ----
 
     /// Bilden som textur. Laddas bara upp till grafikkortet när något ändrats.
-    pub fn textur(&mut self, ctx: &Context, px: &Arc<ColorImage>, opt: TextureOptions) -> &Textur {
-        let ny = self.tex.as_ref().is_none_or(|t| !Arc::ptr_eq(&t.kalla, px) || t.opt != opt);
+    pub fn textur(&mut self, ctx: &Context, px: &Arc<ColorImage>, opt: TextureOptions, skala: f32) -> &Textur {
+        // Halvera så länge texturen ändå har minst en punkt per skärmpunkt.
+        let mut delning = 1;
+        while opt.magnification == egui::TextureFilter::Linear && skala * (delning * 2) as f32 <= 1.0
+            && px.width().min(px.height()) >= delning * 2
+        {
+            delning *= 2;
+        }
+        let ny = self.tex.as_ref().is_none_or(|t| !Arc::ptr_eq(&t.kalla, px) || t.opt != opt || t.delning != delning);
         if ny {
-            let [w, h] = px.resolution();
+            let [fw, fh] = px.resolution();
+            let liten = if delning > 1 { Arc::new(halvera(px, delning)) } else { px.clone() };
+            let [w, h] = liten.resolution();
+            let (sx, sy) = (fw as f32 / w as f32, fh as f32 / h as f32);
             let m = self.max_tex;
             let mut delar = vec![];
             for y in (0..h).step_by(m) {
                 for x in (0..w).step_by(m) {
                     let (dw, dh) = (m.min(w - x), m.min(h - y));
-                    let b = if (dw, dh) == (w, h) { px.clone() } else { Arc::new(px.region_by_pixels([x, y], [dw, dh])) };
+                    let b = if (dw, dh) == (w, h) { liten.clone() } else { Arc::new(liten.region_by_pixels([x, y], [dw, dh])) };
                     let t = ctx.load_texture("bild", egui::ImageData::Color(b), opt);
-                    delar.push((Rect::from_min_size(Pos2::new(x as f32, y as f32), vec2(dw as f32, dh as f32)), t));
+                    delar.push((Rect::from_min_size(Pos2::new(x as f32 * sx, y as f32 * sy), vec2(dw as f32 * sx, dh as f32 * sy)), t));
                 }
             }
-            self.tex = Some(Textur { kalla: px.clone(), opt, delar });
+            self.tex = Some(Textur { kalla: px.clone(), opt, delning, delar });
         }
         self.tex.as_ref().expect("nyss satt")
     }
@@ -1803,6 +1814,59 @@ fn oppna_url(u: &str) {
 pub const SORTERINGAR: [Sortering; 5] =
     [Sortering::Namn, Sortering::Storlek, Sortering::Skapad, Sortering::Andrad, Sortering::Slump];
 
+/// Snabb förminskning: halvera tills delningen är nådd (medel av 2x2), utan mellankopia av originalet.
+fn halvera(b: &ColorImage, delning: usize) -> ColorImage {
+    let mut ut = halv(b.pixels(), b.resolution());
+    let mut kvar = delning / 2;
+    while kvar > 1 {
+        ut = halv(&ut.0, ut.1);
+        kvar /= 2;
+    }
+    ColorImage::new(ut.1, ut.0)
+}
+
+/// En halvering, uppdelad på fyra trådar.
+fn halv(px: &[egui::Color32], [w, h]: [usize; 2]) -> (Vec<egui::Color32>, [usize; 2]) {
+    let tal = |p: egui::Color32| u32::from_ne_bytes(p.to_array());
+    let medel = |a: u32, b: u32| (a | b) - (((a ^ b) & 0xfefe_fefe) >> 1);
+    let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
+    let mut ut = vec![egui::Color32::TRANSPARENT; nw * nh];
+    let band = nh.div_ceil(4).max(1);
+    std::thread::scope(|s| {
+        for (n, bit) in ut.chunks_mut(band * nw).enumerate() {
+            s.spawn(move || {
+                for (i, rad) in bit.chunks_mut(nw).enumerate() {
+                    let y = n * band + i;
+                    let (o, u) = (&px[(2 * y).min(h - 1) * w..][..w], &px[(2 * y + 1).min(h - 1) * w..][..w]);
+                    for ((d, a), b) in rad.iter_mut().zip(o.chunks_exact(2)).zip(u.chunks_exact(2)) {
+                        let [r, g, b, a] = medel(medel(tal(a[0]), tal(b[0])), medel(tal(a[1]), tal(b[1]))).to_ne_bytes();
+                        *d = egui::Color32::from_rgba_premultiplied(r, g, b, a);
+                    }
+                }
+            });
+        }
+    });
+    (ut, [nw, nh])
+}
+
+#[cfg(test)]
+mod halvtest {
+    use super::halvera;
+    use egui::{Color32, ColorImage};
+
+    #[test]
+    fn halvera_medelvardesbildar() {
+        // 4x4 med kolumnerna 0, 100, 200, 100: varje 2x2-ruta blir medelvärdet.
+        let px = (0..16).map(|i| Color32::from_gray([0, 100, 200, 100][i % 4])).collect();
+        let b = ColorImage::new([4, 4], px);
+        let en = halvera(&b, 2);
+        assert_eq!(en.resolution(), [2, 2]);
+        assert_eq!(en.pixels(), [50, 150, 50, 150].map(Color32::from_gray));
+        let tva = halvera(&b, 4);
+        assert_eq!(tva.resolution(), [1, 1]);
+        assert_eq!(tva.pixels(), [Color32::from_gray(100)]);
+    }
+}
 #[cfg(test)]
 mod test {
     use super::*;
