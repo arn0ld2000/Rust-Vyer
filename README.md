@@ -1,8 +1,18 @@
 # Rust-Vyer
 
-En liten och snabb bildvisare skriven i Rust. Kortkommandon och funktioner följer [nomacs](https://nomacs.org).
-En enda exe-fil, ingen installation. Ladda ner `rust-vyer.exe` under
-[Releases](../../releases/latest). Filen är inte signerad, så Windows SmartScreen kan varna första gången.
+**Det bästa programmet för att se timelapse-arkiv. Extremt snabbt, open source och bara en enda exe-fil: ingen installation.**
+
+### [⬇ Ladda ner rust-vyer.exe](../../releases/latest/download/rust-vyer.exe)
+
+- **Ingen installation.** Ladda ner filen och dubbelklicka. Inget annat behöver installeras.
+- **Extremt snabbt.** Skrivet i Rust.
+- **Gjort för timelapse.** Spela upp tusentals bilder, hoppa mellan dagar och samma klockslag.
+- **Open source.** Fri programvara under GPL-3.0.
+
+Kräver Windows 10 eller 11 (64-bit) och vanlig grafikdrivrutin med OpenGL. Filen är inte signerad, så Windows
+SmartScreen kan varna första gången: klicka **More info** och **Run anyway**.
+
+Kortkommandon och funktioner följer [nomacs](https://nomacs.org).
 
 ![Bildvisning med spelaren](docs/1-visning.jpg)
 
