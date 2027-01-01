@@ -15,10 +15,18 @@ mod ram;
 mod raw;
 mod settings;
 mod tema;
+mod uppdatera;
 mod vy;
 mod wic;
 
 use std::path::PathBuf;
+
+static STARTA_OM: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
+
+/// Starta den nya versionen när fönstret är stängt och inställningarna sparade.
+fn starta_om_efterat(exe: PathBuf) {
+    *STARTA_OM.lock().unwrap_or_else(|e| e.into_inner()) = Some(exe);
+}
 
 fn main() -> eframe::Result {
     let vagar: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
@@ -30,7 +38,7 @@ fn main() -> eframe::Result {
         ladd.onska(vec![std::path::absolute(&v).unwrap_or(v)]);
     }
     let mut v = egui::ViewportBuilder::default()
-        .with_title("Rust-Vyer")
+        .with_title(concat!("Rust-Vyer ", env!("CARGO_PKG_VERSION")))
         .with_app_id("rust-vyer")
         .with_min_inner_size([420.0, 300.0])
         .with_inner_size([1280.0, 800.0])
@@ -43,12 +51,16 @@ fn main() -> eframe::Result {
         v = v.with_icon(egui::IconData { rgba, width: 64, height: 64 });
     }
     let opt = eframe::NativeOptions { viewport: v, ..Default::default() };
-    eframe::run_native("Rust-Vyer", opt, Box::new(move |cc| {
+    let r = eframe::run_native("Rust-Vyer", opt, Box::new(move |cc| {
         // Fönstret är ännu dolt, så en flytt syns inte.
         let f = fonster::Fonster::ny(cc);
         if let Some(f) = &f {
             f.hall_pa_skarmen();
         }
         Ok(Box::new(app::App::ny(&cc.egui_ctx, inst, ladd, vagar, f)))
-    }))
+    }));
+    if let Some(exe) = STARTA_OM.lock().unwrap_or_else(|e| e.into_inner()).take() {
+        let _ = std::process::Command::new(exe).spawn();
+    }
+    r
 }

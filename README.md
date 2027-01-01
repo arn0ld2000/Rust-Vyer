@@ -18,6 +18,7 @@ project. The menus and buttons are in English.
 - **Smooth playback.** Up to 50 frames per second. Measured 48 frames per second with 4K test images.
 - **Made for timelapse.** Jump between days, compare the same time of day, loop the whole archive.
 - **Follows the folder.** New and removed images show up by themselves, also in subfolders and on network shares.
+- **Updates when you say so.** At startup it asks GitHub for a newer version and shows an **Update** button. Nothing is downloaded until you click it; turn the check off in Settings.
 - **A full viewer too.** Thumbnails, folder tree, file information, star ratings, rotate, crop and resize.
 
 ![Viewing an image with the player](docs/1-visning.jpg)

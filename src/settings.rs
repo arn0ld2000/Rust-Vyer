@@ -51,6 +51,8 @@ pub struct Installningar {
     pub trad_rotter: Vec<PathBuf>,
     /// Ta med bilderna i alla undermappar (t.ex. en mapp per dygn).
     pub undermappar: bool,
+    /// Fråga GitHub vid start om det finns en nyare version.
+    pub sok_uppdateringar: bool,
 }
 
 impl Default for Installningar {
@@ -90,6 +92,7 @@ impl Default for Installningar {
             trad_rot: None,
             trad_rotter: vec![],
             undermappar: false,
+            sok_uppdateringar: true,
         }
     }
 }

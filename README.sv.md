@@ -18,6 +18,7 @@ nomacs-projektet. Menyer och knappar är på engelska.
 - **Jämn uppspelning.** Upp till 50 bilder per sekund. Uppmätt 48 bilder per sekund med testbilder i 4K.
 - **Gjord för timelapse.** Hoppa mellan dagar, jämför samma klockslag, loopa hela arkivet.
 - **Följer mappen.** Nya och borttagna bilder syns av sig själva, även i undermappar och på nätverksmappar.
+- **Uppdaterar när du säger till.** Vid start frågar programmet GitHub om en nyare version och visar knappen **Update**. Inget hämtas förrän du klickar; kollen kan stängas av i Settings.
 - **Fullvärdig bildvisare.** Miniatyrer, filträd, filinformation, stjärnbetyg, rotering, beskärning och
   storleksändring.
 

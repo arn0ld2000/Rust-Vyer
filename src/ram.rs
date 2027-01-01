@@ -76,6 +76,9 @@ impl App {
                 Panel::top("flikar").exact_size(36.0).show_separator_line(false).frame(fast(MORK)).show(ui, |ui| self.flikrad(ui));
             }
         }
+        if !self.helskarm && self.uppdatering.is_some() {
+            Panel::top("uppdatering").exact_size(34.0).show_separator_line(false).frame(fast(MORK)).show(ui, |ui| self.uppdateringsrad(ui));
+        }
         let helt = ui.available_rect_before_wrap();
         if self.flik().lage != Lage::Bild {
             // Över miniatyrerna skulle knapparna skymma; där får de en egen rad.
@@ -87,6 +90,22 @@ impl App {
         egui::CentralPanel::no_frame().show(ui, |ui| {
             self.mitten(ui, k);
             self.gomt_trad(ui, helt, k);
+        });
+    }
+
+    fn uppdateringsrad(&mut self, ui: &mut Ui) {
+        let Some((ny, hamtar)) = self.uppdatering.as_ref().map(|(n, h)| (n.clone(), *h)) else { return };
+        ui.horizontal_centered(|ui| {
+            ui.add_space(10.0);
+            ui.label(format!("Version {} is available", ny.version));
+            if hamtar {
+                ui.spinner();
+                ui.label("Downloading…");
+            } else if ui.button("Update").clicked() {
+                self.uppdatera(ui.ctx(), ny);
+            } else if ui.button("Not now").clicked() {
+                self.uppdatering = None;
+            }
         });
     }
 
@@ -1050,6 +1069,7 @@ impl App {
                     ui.checkbox(&mut i.runt, "Loop images");
                     ui.checkbox(&mut i.esc_stanger, "Close on Esc");
                     ui.checkbox(&mut i.oppna_senaste, "Open last image on startup");
+                    ui.checkbox(&mut i.sok_uppdateringar, "Check for updates on startup (contacts GitHub)");
                     ui.checkbox(&mut i.kantutjamning, "Anti aliasing");
                 ui.checkbox(&mut i.gom_tradet, "Auto-hide File Explorer (shows at left edge)");
                     ui.add_space(8.0);
@@ -1085,6 +1105,27 @@ impl App {
                     ui.heading(format!("Rust-Vyer {}", env!("CARGO_PKG_VERSION")));
                     ui.label("A small and fast image viewer written in Rust.");
                     ui.label("Keyboard shortcuts follow nomacs (nomacs.org). License: GPL-3.0-or-later.");
+                    ui.add_space(8.0);
+                    match &self.uppdatering {
+                        Some((ny, hamtar)) => {
+                            ui.label(format!("Version {} is available", ny.version));
+                            if *hamtar {
+                                ui.label("Downloading…");
+                            } else if ui.button("Update").clicked() {
+                                let ny = ny.clone();
+                                stang = true;
+                                gor = Some(Box::new(move |s, c| s.uppdatera(c, ny)));
+                            }
+                        }
+                        None => {
+                            if ui.button("Check for updates").clicked() {
+                                gor = Some(Box::new(|s, c| s.sok_uppdatering(c)));
+                            }
+                            if let Some(t) = &self.koll {
+                                ui.label(t);
+                            }
+                        }
+                    }
                     ui.add_space(8.0);
                     stang |= ui.button("Close").clicked() || enter;
                 }

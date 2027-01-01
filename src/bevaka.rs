@@ -27,7 +27,7 @@ impl Bevakare {
 #[cfg(windows)]
 fn vanta(mapp: PathBuf, djupt: bool, stopp: &AtomicBool, andrad: impl Fn()) {
     use std::os::windows::ffi::OsStrExt;
-    use windows::Win32::Foundation::{WAIT_OBJECT_0, WAIT_TIMEOUT};
+    use windows::Win32::Foundation::WAIT_TIMEOUT;
     use windows::Win32::Storage::FileSystem::*;
     use windows::Win32::System::Threading::WaitForSingleObject;
     use windows::core::PCWSTR;
@@ -35,25 +35,47 @@ fn vanta(mapp: PathBuf, djupt: bool, stopp: &AtomicBool, andrad: impl Fn()) {
     let vag: Vec<u16> = mapp.as_os_str().encode_wide().chain([0]).collect();
     // Storlek och skrivtid: en bild som fortfarande skrivs läses om när den är klar.
     let filter = FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_DIR_NAME | FILE_NOTIFY_CHANGE_SIZE | FILE_NOTIFY_CHANGE_LAST_WRITE;
-    // SAFETY: `vag` är nollavslutad och handtaget stängs i samma tråd som använder det.
-    unsafe {
-        let Ok(h) = FindFirstChangeNotificationW(PCWSTR(vag.as_ptr()), djupt, filter) else { return };
-        while !stopp.load(Ordering::Relaxed) {
-            let r = WaitForSingleObject(h, 250);
-            if r == WAIT_TIMEOUT {
-                continue;
-            }
-            if r != WAIT_OBJECT_0 || stopp.load(Ordering::Relaxed) {
-                break;
-            }
-            andrad();
-            // Ändringar under pausen sparas av Windows och ger ett besked efteråt.
-            if FindNextChangeNotification(h).is_err() {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_secs(1));
-        }
+    // SAFETY: `vag` är nollavslutad och varje handtag stängs en gång i tråden som öppnade det.
+    let oppna = || unsafe { FindFirstChangeNotificationW(PCWSTR(vag.as_ptr()), djupt, filter) }.ok();
+    let stang = |h| unsafe {
         let _ = FindCloseChangeNotification(h);
+    };
+    let sekund = std::time::Duration::from_secs(1);
+    let (mut h, mut varv) = (oppna(), 0u32);
+    while !stopp.load(Ordering::Relaxed) {
+        let Some(x) = h else {
+            // Mappen är borta eller går inte att nå: försök igen tills den kommer tillbaka.
+            std::thread::sleep(sekund);
+            h = oppna();
+            if h.is_some() && !stopp.load(Ordering::Relaxed) {
+                andrad();
+            }
+            continue;
+        };
+        // SAFETY: `x` är öppet tills `stang` anropas nedan.
+        let r = unsafe { WaitForSingleObject(x, 250) };
+        if r == WAIT_TIMEOUT {
+            // Byter mappen själv namn kommer inget besked: titta efter då och då.
+            varv += 1;
+            if varv % 8 == 0 && !mapp.is_dir() {
+                stang(x);
+                h = None;
+                andrad();
+            }
+            continue;
+        }
+        if stopp.load(Ordering::Relaxed) {
+            break;
+        }
+        // Nytt handtag innan det gamla stängs: då följer vi det som ligger på sökvägen nu,
+        // och ändringar under pausen ger ett besked efteråt.
+        h = oppna();
+        stang(x);
+        andrad();
+        std::thread::sleep(sekund);
+    }
+    if let Some(x) = h {
+        stang(x);
     }
 }
 
@@ -103,6 +125,28 @@ mod test {
             }
             drop(b);
             std::fs::remove_dir_all(&d).unwrap();
+        }
+    }
+
+    #[test]
+    fn overlever_att_mappen_tas_bort_eller_byter_namn() {
+        for byt_namn in [false, true] {
+            let (d, b, rx) = starta(if byt_namn { "flytt" } else { "bort" }, false);
+            let undan = d.with_extension("undan");
+            if byt_namn {
+                std::fs::rename(&d, &undan).unwrap();
+            } else {
+                std::fs::remove_dir_all(&d).unwrap();
+            }
+            std::thread::sleep(Duration::from_secs(4));
+            std::fs::create_dir_all(&d).unwrap();
+            std::thread::sleep(Duration::from_secs(4));
+            while rx.try_recv().is_ok() {}
+            std::fs::write(d.join("a.jpg"), b"x").unwrap();
+            rx.recv_timeout(Duration::from_secs(3)).expect("bild i återskapad mapp");
+            drop(b);
+            std::fs::remove_dir_all(&d).unwrap();
+            let _ = std::fs::remove_dir_all(&undan);
         }
     }
 

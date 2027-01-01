@@ -148,7 +148,8 @@ pub fn trad(dir: &Path) -> Vec<(PathBuf, String, bool)> {
         .flatten()
         .filter(|e| !dold(e))
         .filter_map(|e| {
-            let ar_mapp = e.path().is_dir();
+            // Typen följer med listningen; bara länkar kostar ett anrop till.
+            let ar_mapp = e.file_type().is_ok_and(|t| t.is_dir() || (t.is_symlink() && e.path().is_dir()));
             (ar_mapp || ar_bild(&e.path())).then(|| (e.path(), e.file_name().to_string_lossy().into_owned(), ar_mapp))
         })
         .collect();

@@ -3,6 +3,7 @@
 use crate::decode::{Bild, ar_bild};
 use crate::edit::{self, Historik};
 use crate::bevaka::Bevakare;
+use crate::uppdatera;
 use crate::folder::{self, Post, Sortering};
 use crate::fonster::Fonster;
 use crate::kommando::{Kmd, fran_tangenter};
@@ -25,6 +26,9 @@ enum Handelse {
     Gren(PathBuf, Gren),
     Rotter(Vec<(PathBuf, String)>),
     Senaste(Vec<Post>),
+    NyVersion(uppdatera::Ny),
+    Uppdaterad(PathBuf, Result<(), String>),
+    Koll(Result<Option<uppdatera::Ny>, String>),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -207,6 +211,14 @@ pub struct Trad {
 pub type Rad<'a> = (usize, &'a Path, &'a str, bool);
 
 impl Trad {
+    /// Grenar att läsa om från disk (bara under `under`, om angiven). Stängda grenar glöms.
+    pub fn att_lasa_om(&mut self, under: Option<&Path>) -> Vec<PathBuf> {
+        let oppna = &self.oppna;
+        let inom = |p: &Path| under.is_none_or(|u| p.starts_with(u));
+        self.barn.retain(|p, g| g.is_none() || oppna.contains(p) || !inom(p));
+        self.barn.iter().filter(|(p, g)| g.is_some() && inom(p)).map(|(p, _)| p.clone()).collect()
+    }
+
     /// Synliga rader uppifrån och ned. Med `rot` visas bara den mappen.
     pub fn rader<'a>(&'a self, rot: Option<(&'a Path, &'a str)>) -> Vec<Rad<'a>> {
         fn lagg<'a>(t: &'a Trad, p: &'a Path, n: &'a str, mapp: bool, djup: usize, ut: &mut Vec<Rad<'a>>) {
@@ -293,6 +305,10 @@ pub struct App {
     /// Flik vars omläsning kom från bevakningen: då ska vyn inte flytta sig.
     tyst: Option<u64>,
     far_stanga: bool,
+    /// Nyare version på GitHub, och om den hämtas just nu.
+    pub uppdatering: Option<(uppdatera::Ny, bool)>,
+    /// Svaret på "Check for updates" i About-rutan.
+    pub koll: Option<String>,
     /// Svävande knappar: musens senaste läge, när den rördes och var knapparna ligger.
     pub mus_sist: Option<Pos2>,
     pub ror: Instant,
@@ -356,6 +372,8 @@ impl App {
             andrad_mapp: Arc::default(),
             tyst: None,
             far_stanga: false,
+            uppdatering: None,
+            koll: None,
             mus_sist: None,
             ror: Instant::now(),
             kontrollytor: vec![],
@@ -372,6 +390,19 @@ impl App {
             galleri_rullat: 0.0,
         };
         a.bakgrund(ctx, || Handelse::Rotter(rotter()));
+        // Testerna ska inte gå ut på nätet.
+        if a.inst.sok_uppdateringar && !cfg!(test) {
+            let (tx, ctx) = (a.tx.clone(), ctx.clone());
+            std::thread::spawn(move || {
+                if let Ok(exe) = std::env::current_exe() {
+                    uppdatera::stada(&exe);
+                }
+                if let Ok(Some(ny)) = uppdatera::sok() {
+                    let _ = tx.send(Handelse::NyVersion(ny));
+                    ctx.request_repaint();
+                }
+            });
+        }
         if let Some(r) = a.inst.trad_rot.clone() {
             a.oppna_gren(ctx, &r);
         }
@@ -570,6 +601,9 @@ impl App {
         // Pågår en listning väntar omläsningen tills den är klar.
         if !self.listas() && self.andrad_mapp.swap(false, atomic::Ordering::Relaxed) {
             self.tyst = Some(self.flik().id);
+            if let Some(m) = self.flik().mapp.clone() {
+                self.uppdatera_trad(ctx, Some(&m));
+            }
             self.lista(ctx);
         }
     }
@@ -681,15 +715,63 @@ impl App {
         self.trad.oppna.insert(p.to_path_buf());
         if !self.trad.barn.contains_key(p) {
             self.trad.barn.insert(p.to_path_buf(), None);
-            let p = p.to_path_buf();
-            self.bakgrund(ctx, move || {
-                let v = folder::trad(&p);
-                Handelse::Gren(p, v)
-            });
+            self.las_gren(ctx, p.to_path_buf());
         }
     }
 
-    fn ta_emot(&mut self) {
+    fn las_gren(&self, ctx: &Context, p: PathBuf) {
+        self.bakgrund(ctx, move || {
+            let v = folder::trad(&p);
+            Handelse::Gren(p, v)
+        });
+    }
+
+    /// Filträdet följer disken. Den gamla grenen syns tills den nya är läst.
+    fn uppdatera_trad(&mut self, ctx: &Context, under: Option<&Path>) {
+        for p in self.trad.att_lasa_om(under) {
+            self.las_gren(ctx, p);
+        }
+    }
+
+    pub fn sok_uppdatering(&mut self, ctx: &Context) {
+        self.koll = Some("Checking…".into());
+        self.bakgrund(ctx, || Handelse::Koll(uppdatera::sok()));
+    }
+
+    pub fn uppdatera(&mut self, ctx: &Context, ny: uppdatera::Ny) {
+        // Sökvägen hämtas före bytet; efteråt ligger den nya filen där.
+        let Ok(exe) = std::env::current_exe() else { return };
+        self.uppdatering = Some((ny.clone(), true));
+        self.bakgrund(ctx, move || {
+            let r = uppdatera::installera(&ny, &exe);
+            Handelse::Uppdaterad(exe, r)
+        });
+    }
+
+    fn uppdaterad(&mut self, ctx: &Context, exe: PathBuf, r: Result<(), String>) {
+        let text = match r {
+            Err(e) => {
+                if let Some((_, hamtar)) = &mut self.uppdatering {
+                    *hamtar = false;
+                }
+                format!("Update failed: {e}")
+            }
+            // Med osparade ändringar startas inget om; nästa start blir den nya versionen.
+            Ok(()) if self.flikar.iter().any(|f| f.andrad()) => {
+                self.uppdatering = None;
+                "Updated. Restart the program when you have saved.".into()
+            }
+            Ok(()) => {
+                self.uppdatering = None;
+                crate::starta_om_efterat(exe);
+                self.avsluta(ctx);
+                return;
+            }
+        };
+        self.besked = Some((text, Instant::now()));
+    }
+
+    fn ta_emot(&mut self, ctx: &Context) {
         while let Ok(h) = self.rx.try_recv() {
             match h {
                 Handelse::Rotter(v) => {
@@ -701,6 +783,21 @@ impl App {
                     self.trad.barn.insert(p, Some(v));
                 }
                 Handelse::Senaste(v) => self.senaste = v,
+                Handelse::NyVersion(ny) => self.uppdatering = Some((ny, false)),
+                Handelse::Uppdaterad(exe, r) => self.uppdaterad(ctx, exe, r),
+                Handelse::Koll(r) => {
+                    self.koll = match r {
+                        Ok(Some(ny)) => {
+                            // En pågående hämtning får vara ifred.
+                            if !self.uppdatering.as_ref().is_some_and(|u| u.1) {
+                                self.uppdatering = Some((ny, false));
+                            }
+                            None
+                        }
+                        Ok(None) => Some("You have the latest version.".into()),
+                        Err(e) => Some(format!("Could not check: {e}")),
+                    };
+                }
                 Handelse::Mapp { flik, mapp, djupt, r } => {
                     self.listar.remove(&(flik, djupt, mapp.clone()));
                     if djupt != self.inst.undermappar {
@@ -713,6 +810,7 @@ impl App {
                     }
                     match r {
                         Ok(mut v) => {
+                            f.fel = None;
                             if tyst && self.inst.sortering == Sortering::Slump {
                                 // Blanda inte om när en ny bild kommer; nya läggs sist.
                                 let plats: HashMap<_, _> = f.alla.iter().enumerate().map(|(i, p)| (&p.path, i)).collect();
@@ -1327,10 +1425,7 @@ impl App {
                         x.0 = PathBuf::new();
                     }
                 }
-                self.trad.barn.retain(|_, v| v.is_none());
-                for p in self.trad.oppna.clone() {
-                    self.oppna_gren(ctx, &p);
-                }
+                self.uppdatera_trad(ctx, None);
                 self.lista(ctx);
                 self.onska();
             }
@@ -1393,7 +1488,10 @@ impl App {
             }
             Kortkommandon => self.fraga(Dialog::Kortkommandon),
             Installningar => self.fraga(Dialog::Installningar),
-            Om => self.fraga(Dialog::Om),
+            Om => {
+                self.koll = None;
+                self.fraga(Dialog::Om);
+            }
             Helskarm => {
                 self.helskarm = !hel;
                 ctx.send_viewport_cmd(ViewportCommand::Fullscreen(!hel));
@@ -1587,7 +1685,7 @@ impl App {
         }
         self.yta_ppp = ctx.pixels_per_point();
         self.max_tex = ctx.input(|i| i.max_texture_side).min(16384);
-        self.ta_emot();
+        self.ta_emot(ctx);
 
         // Animering
         let f = &mut self.flikar[self.aktiv];
@@ -1628,6 +1726,7 @@ impl App {
         // Reserv för nätverksmappar: läs om när man kommer tillbaka till fönstret.
         let fokus = ctx.input(|i| i.focused);
         if fokus && !self.fokus && self.flik().mapp.is_some() && !self.listas() {
+            self.uppdatera_trad(ctx, None);
             self.lista(ctx);
         }
         self.fokus = fokus;
@@ -1707,8 +1806,11 @@ impl App {
             }
             (Lage::Galleri, _) => f.mapp.as_ref().map(|m| m.display().to_string()).unwrap_or_default(),
             (Lage::Bild, None) if f.vag.is_some() => f.namn(),
-            _ => "Rust-Vyer".into(),
+            _ => String::new(),
         };
+        // Programmets namn och version först, sedan hela sökvägen.
+        let namn = concat!("Rust-Vyer ", env!("CARGO_PKG_VERSION"));
+        let t = if t.is_empty() { namn.to_string() } else { format!("{namn}  -  {t}") };
         if t != self.titel {
             ctx.send_viewport_cmd(ViewportCommand::Title(t.clone()));
             self.titel = t;
@@ -1953,6 +2055,27 @@ mod test {
         f.filter = "finns inte".into();
         f.filtrera();
         assert_eq!((f.poster.len(), f.idx), (0, 0));
+    }
+}
+
+#[cfg(test)]
+mod tradtest {
+    use super::*;
+
+    #[test]
+    fn omlasning_tar_oppna_grenar_och_glommer_stangda() {
+        let mut t = Trad::default();
+        for p in ["a", "a/oppen", "a/stangd", "b"] {
+            t.barn.insert(PathBuf::from(p), Some(vec![]));
+        }
+        t.barn.insert(PathBuf::from("a/laddas"), None);
+        t.oppna = ["a", "a/oppen", "a/laddas", "b"].into_iter().map(PathBuf::from).collect();
+        let mut v = t.att_lasa_om(Some(Path::new("a")));
+        v.sort();
+        assert_eq!(v, [PathBuf::from("a"), PathBuf::from("a/oppen")]);
+        assert!(!t.barn.contains_key(Path::new("a/stangd")), "stängd gren läses nytt nästa gång den öppnas");
+        assert!(t.barn.contains_key(Path::new("a/laddas")), "pågående läsning får vara ifred");
+        assert_eq!(t.att_lasa_om(None).len(), 3);
     }
 }
 
