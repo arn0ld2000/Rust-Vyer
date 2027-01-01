@@ -17,7 +17,7 @@ nomacs-projektet. Menyer och knappar är på engelska.
 - **Startar snabbt.** Fönstret syns efter cirka 30 ms på utvecklarens dator.
 - **Jämn uppspelning.** Upp till 50 bilder per sekund. Uppmätt 48 bilder per sekund med testbilder i 4K.
 - **Gjord för timelapse.** Hoppa mellan dagar, jämför samma klockslag, loopa hela arkivet.
-- **Följer mappen.** Nya och borttagna bilder syns av sig själva, även i undermappar och på nätverksmappar.
+- **Följer mappen.** Nya och borttagna bilder syns av sig själva, även i undermappar och på nätverksmappar, och filträdet hänger med.
 - **Uppdaterar när du säger till.** Vid start frågar programmet GitHub om en nyare version och visar knappen **Update**. Inget hämtas förrän du klickar; kollen kan stängas av i Settings.
 - **Fullvärdig bildvisare.** Miniatyrer, filträd, filinformation, stjärnbetyg, rotering, beskärning och
   storleksändring.
@@ -53,6 +53,7 @@ Starta `rust-vyer.exe`, dra en bild till fönstret, eller kör `rust-vyer.exe bi
 | Filinformation (EXIF, GPS, textfält) | `I` |
 | Stjärnbetyg | `1`–`5`, `0` tar bort |
 | Alla kortkommandon | `Ctrl` + `K` |
+| Kolla efter ny version | About (`F1`), **Check for updates** |
 
 - Dra i bilden för att flytta fönstret. Är bilden inzoomad flyttas i stället bilden.
 - Knapparna göms när musen är stilla. `Ctrl+B` håller dem framme. Menyerna finns under ☰ och på högerklick.
@@ -60,6 +61,13 @@ Starta `rust-vyer.exe`, dra en bild till fönstret, eller kör `rust-vyer.exe bi
 - Inställningarna sparas i `rust-vyer.json` bredvid exe-filen, eller i `%APPDATA%\rust-vyer` om mappen är
   skrivskyddad.
 - Miniatyrer mellanlagras i `%TEMP%\rust-vyer-miniatyrer` (högst 200 MB) och kan raderas när som helst.
+
+## Uppdateringar och integritet
+
+Vid start frågar Rust-Vyer GitHub om det finns ett nyare släpp. Det är programmets enda egna nätanrop, och det
+skickar inget om dig eller dina bilder (GitHub ser din IP-adress, som vid all nedladdning). Stäng av det under
+**Settings**. **Update** hämtar den nya exe-filen, kontrollerar den mot kontrollsumman som GitHub anger, byter
+ut den gamla och startar om. Version 0.1.2 och äldre kan inte det här och måste hämtas för hand en gång.
 
 ## Minne
 
@@ -104,6 +112,9 @@ Koden är skriven för att även byggas på Linux och macOS med `cargo build --r
 | `loader.rs` | bakgrundstrådar, förladdning och cache |
 | `decode.rs`, `psd.rs`, `raw.rs`, `wic.rs` | avkodning |
 | `edit.rs` | redigering och sparande |
+| `folder.rs`, `bevaka.rs` | listning av mappar och bevakning av ändringar |
+| `uppdatera.rs` | uppdateringskoll och byte av exe-filen |
+| `settings.rs` | inställningsfilen |
 
 ## Licens
 

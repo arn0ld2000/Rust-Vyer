@@ -17,7 +17,7 @@ project. The menus and buttons are in English.
 - **Quick to start.** The window appears in about 30 ms on the developer's PC.
 - **Smooth playback.** Up to 50 frames per second. Measured 48 frames per second with 4K test images.
 - **Made for timelapse.** Jump between days, compare the same time of day, loop the whole archive.
-- **Follows the folder.** New and removed images show up by themselves, also in subfolders and on network shares.
+- **Follows the folder.** New and removed images show up by themselves, also in subfolders and on network shares, and the folder tree keeps up.
 - **Updates when you say so.** At startup it asks GitHub for a newer version and shows an **Update** button. Nothing is downloaded until you click it; turn the check off in Settings.
 - **A full viewer too.** Thumbnails, folder tree, file information, star ratings, rotate, crop and resize.
 
@@ -52,12 +52,20 @@ Start `rust-vyer.exe`, drag an image into the window, or run `rust-vyer.exe pict
 | File information (EXIF, GPS, text fields) | `I` |
 | Rate with stars | `1`–`5`, `0` removes the rating |
 | All shortcuts | `Ctrl` + `K` |
+| Check for a new version | About (`F1`), **Check for updates** |
 
 - Drag the image to move the window. When zoomed in, dragging moves the image instead.
 - The buttons hide when the mouse is still. `Ctrl+B` keeps them visible. Menus are under ☰ and on right-click.
 - Star ratings are written into the JPEG file itself, without re-encoding the image.
 - Settings are saved in `rust-vyer.json` next to the exe, or in `%APPDATA%\rust-vyer` if that folder is read-only.
 - Thumbnails are cached in `%TEMP%\rust-vyer-miniatyrer` (at most 200 MB) and can be deleted at any time.
+
+## Updates and privacy
+
+When it starts, Rust-Vyer asks GitHub whether there is a newer release. That is its only network request of its
+own, and it sends nothing about you or your images (GitHub sees your IP address, as with any download). Turn it
+off under **Settings**. **Update** downloads the new exe, checks it against the checksum GitHub publishes,
+replaces the old file and restarts. Versions up to 0.1.2 cannot do this and have to be downloaded by hand once.
 
 ## Memory use
 
@@ -104,6 +112,9 @@ The source code and its comments are in Swedish.
 | `loader.rs` | background threads, preloading and caches |
 | `decode.rs`, `psd.rs`, `raw.rs`, `wic.rs` | decoding |
 | `edit.rs` | editing and saving |
+| `folder.rs`, `bevaka.rs` | listing folders and watching them for changes |
+| `uppdatera.rs` | update check and replacing the exe |
+| `settings.rs` | settings file |
 
 ## License
 
