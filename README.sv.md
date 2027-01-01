@@ -17,6 +17,7 @@ nomacs-projektet. Menyer och knappar är på engelska.
 - **Startar snabbt.** Fönstret syns efter cirka 30 ms på utvecklarens dator.
 - **Jämn uppspelning.** Upp till 50 bilder per sekund. Uppmätt 48 bilder per sekund med testbilder i 4K.
 - **Gjord för timelapse.** Hoppa mellan dagar, jämför samma klockslag, loopa hela arkivet.
+- **Följer mappen.** Nya och borttagna bilder syns av sig själva, även i undermappar och på nätverksmappar.
 - **Fullvärdig bildvisare.** Miniatyrer, filträd, filinformation, stjärnbetyg, rotering, beskärning och
   storleksändring.
 

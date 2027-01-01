@@ -2,6 +2,7 @@
 
 use crate::decode::{Bild, ar_bild};
 use crate::edit::{self, Historik};
+use crate::bevaka::Bevakare;
 use crate::folder::{self, Post, Sortering};
 use crate::fonster::Fonster;
 use crate::kommando::{Kmd, fran_tangenter};
@@ -13,6 +14,7 @@ use egui::{ColorImage, Context, Pos2, Rect, TextureHandle, TextureId, TextureOpt
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{self, AtomicBool};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
 
@@ -284,6 +286,12 @@ pub struct App {
     pub trad_sist: Instant,
     gom_forra: bool,
     fokus: bool,
+    /// Bevakningen av den visade mappen: (flik, med undermappar, mapp).
+    bevakning: Option<((u64, bool, PathBuf), Bevakare)>,
+    /// Mappen har ändrats och ska läsas om.
+    andrad_mapp: Arc<AtomicBool>,
+    /// Flik vars omläsning kom från bevakningen: då ska vyn inte flytta sig.
+    tyst: Option<u64>,
     far_stanga: bool,
     /// Svävande knappar: musens senaste läge, när den rördes och var knapparna ligger.
     pub mus_sist: Option<Pos2>,
@@ -344,6 +352,9 @@ impl App {
             trad_hall: false,
             trad_sist: Instant::now(),
             fokus: true,
+            bevakning: None,
+            andrad_mapp: Arc::default(),
+            tyst: None,
             far_stanga: false,
             mus_sist: None,
             ror: Instant::now(),
@@ -539,6 +550,30 @@ impl App {
         });
     }
 
+    /// Följer den visade mappen, så att nya bilder syns direkt.
+    fn bevaka(&mut self, ctx: &Context) {
+        let f = self.flik();
+        let vill = f.mapp.clone().map(|m| (f.id, self.inst.undermappar, m));
+        if self.bevakning.as_ref().map(|b| &b.0) != vill.as_ref() {
+            // Vid flikbyte kan mappen ha ändrats medan ingen tittade.
+            let bytt_flik = self.bevakning.as_ref().is_some_and(|b| b.0.0 != f.id) && !f.alla.is_empty();
+            self.andrad_mapp = Arc::new(AtomicBool::new(bytt_flik));
+            self.bevakning = vill.map(|v| {
+                let (andrad, ctx) = (self.andrad_mapp.clone(), ctx.clone());
+                let b = Bevakare::ny(v.2.clone(), v.1, move || {
+                    andrad.store(true, atomic::Ordering::Relaxed);
+                    ctx.request_repaint();
+                });
+                (v, b)
+            });
+        }
+        // Pågår en listning väntar omläsningen tills den är klar.
+        if !self.listas() && self.andrad_mapp.swap(false, atomic::Ordering::Relaxed) {
+            self.tyst = Some(self.flik().id);
+            self.lista(ctx);
+        }
+    }
+
     fn visa_i_trad(&mut self, ctx: &Context, m: &Path) {
         let mut led: Vec<PathBuf> = m.ancestors().map(Path::to_path_buf).collect();
         // Med vald rot behöver inget ovanför den läsas.
@@ -671,12 +706,18 @@ impl App {
                     if djupt != self.inst.undermappar {
                         continue;
                     }
+                    let tyst = self.tyst.take_if(|t| *t == flik).is_some();
                     let Some(f) = self.flikar.iter_mut().find(|f| f.id == flik) else { continue };
                     if f.mapp.as_ref() != Some(&mapp) {
                         continue;
                     }
                     match r {
-                        Ok(v) => {
+                        Ok(mut v) => {
+                            if tyst && self.inst.sortering == Sortering::Slump {
+                                // Blanda inte om när en ny bild kommer; nya läggs sist.
+                                let plats: HashMap<_, _> = f.alla.iter().enumerate().map(|(i, p)| (&p.path, i)).collect();
+                                v.sort_by_key(|p| plats.get(&p.path).copied().unwrap_or(usize::MAX));
+                            }
                             let gamla: HashMap<_, _> = f.alla.iter().map(|p| (&p.path, (p.storlek, p.andrad))).collect();
                             for p in &v {
                                 if gamla.get(&p.path).is_some_and(|g| *g != (p.storlek, p.andrad)) {
@@ -688,8 +729,17 @@ impl App {
                                     }
                                 }
                             }
+                            let forsta = f.alla.is_empty();
+                            let rulla = f.rulla;
+                            // I galleriet: håll markeringen på samma bild även när listan förskjuts.
+                            if f.lage == Lage::Galleri && !forsta {
+                                f.vag = f.poster.get(f.idx).map(|p| p.path.clone());
+                            }
                             f.alla = v;
                             f.filtrera();
+                            if tyst && !forsta {
+                                f.rulla = rulla;
+                            }
                             // Markeringen är satt; glöm bilden så att pilarna sedan får flytta den fritt.
                             if f.lage == Lage::Galleri {
                                 f.vag = None;
@@ -1575,12 +1625,13 @@ impl App {
             }
         }
 
-        // Nya bilder i mappen syns när man kommer tillbaka till fönstret.
+        // Reserv för nätverksmappar: läs om när man kommer tillbaka till fönstret.
         let fokus = ctx.input(|i| i.focused);
         if fokus && !self.fokus && self.flik().mapp.is_some() && !self.listas() {
             self.lista(ctx);
         }
         self.fokus = fokus;
+        self.bevaka(ctx);
 
         if ctx.input(|i| i.viewport().close_requested()) && !self.far_stanga {
             if self.flikar.iter().any(|f| f.andrad()) {
