@@ -43,7 +43,7 @@ Starta `rust-vyer.exe`, dra en bild till fönstret, eller kör `rust-vyer.exe bi
 
 | Vad | Hur |
 |---|---|
-| Spela upp eller pausa | `Mellanslag` eller Play. Hastighet från 5 s per bild till 50 bilder per sekund |
+| Spela upp eller pausa | `Mellanslag` eller Play. Hastighet från 0,2 till 50 bilder per sekund |
 | Föregående / nästa bild | `←` `→` |
 | Föregående / nästa dag | `Alt` + `←` `→` |
 | Samma klockslag varje dag | `Alt` + `T` |

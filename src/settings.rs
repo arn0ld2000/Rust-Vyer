@@ -17,6 +17,8 @@ pub struct Installningar {
     pub statusrad: bool,
     pub utforskare: bool,
     pub utforskare_bredd: f32,
+    /// Bredden är dragen för hand; annars följer den det som är utfällt.
+    pub tradbredd_vald: bool,
     pub remsa: bool,
     pub metadata: bool,
     pub metadata_dock: bool,
@@ -61,15 +63,16 @@ impl Default for Installningar {
             utseende: UTSEENDE,
             fasta_knappar: false,
             gom_tradet: true,
-            statusrad: false,
+            statusrad: true,
             utforskare: false,
             utforskare_bredd: 256.0,
+            tradbredd_vald: false,
             remsa: false,
             metadata: false,
             metadata_dock: false,
             info: false,
             histogram: false,
-            oversikt: false,
+            oversikt: true,
             spelare: true,
             dolj_allt: false,
             kantutjamning: true,
@@ -222,5 +225,16 @@ mod test {
             i.minns(Path::new(n));
         }
         assert_eq!(i.senaste, [PathBuf::from("a"), PathBuf::from("b")]);
+    }
+}
+
+#[cfg(test)]
+mod test_ny_installation {
+    use super::*;
+
+    #[test]
+    fn oversikt_spelare_och_statusrad_ar_pa() {
+        let i = Installningar::default();
+        assert!(i.spelare && i.oversikt && i.statusrad);
     }
 }

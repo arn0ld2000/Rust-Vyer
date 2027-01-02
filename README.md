@@ -42,7 +42,7 @@ Start `rust-vyer.exe`, drag an image into the window, or run `rust-vyer.exe pict
 
 | Action | How |
 |---|---|
-| Play or pause | `Space` or the Play button. Speed from 5 s per frame to 50 frames per second |
+| Play or pause | `Space` or the Play button. Speed from 0.2 to 50 images per second |
 | Previous / next image | `←` `→` |
 | Previous / next day | `Alt` + `←` `→` |
 | Same time of day, every day | `Alt` + `T` |

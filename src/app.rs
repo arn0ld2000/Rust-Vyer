@@ -1797,20 +1797,7 @@ impl App {
     }
 
     fn satt_titel(&mut self, ctx: &Context) {
-        let f = self.flik();
-        let t = match (f.lage, &f.visad) {
-            (Lage::Bild, Some((v, b))) => {
-                let [w, h] = f.px().map_or(b.px.resolution(), |p| p.resolution());
-                let stj = if f.andrad() { "*" } else { "" };
-                format!("{}{stj}  - {w} x {h}", v.display())
-            }
-            (Lage::Galleri, _) => f.mapp.as_ref().map(|m| m.display().to_string()).unwrap_or_default(),
-            (Lage::Bild, None) if f.vag.is_some() => f.namn(),
-            _ => String::new(),
-        };
-        // Programmets namn och version först, sedan hela sökvägen.
-        let namn = concat!("Rust-Vyer ", env!("CARGO_PKG_VERSION"));
-        let t = if t.is_empty() { namn.to_string() } else { format!("{namn}  -  {t}") };
+        let t = titeltext(self.flik().andrad());
         if t != self.titel {
             ctx.send_viewport_cmd(ViewportCommand::Title(t.clone()));
             self.titel = t;
@@ -2097,5 +2084,23 @@ mod klocktest {
         let ut: Vec<_> = en_per_dag(&v, 12 * 3600).into_iter().map(|p| p.path).collect();
         // Dagen utan bild inom en timme hoppas över.
         assert_eq!(ut, [PathBuf::from("a/11-45-00.jpg"), PathBuf::from("b/12-00-00.jpg")]);
+    }
+}
+
+/// Titelraden: bara namn och version; sökvägen står i statusraden.
+fn titeltext(andrad: bool) -> String {
+    let stj = if andrad { " *" } else { "" };
+    format!("Rust-Vyer {}{stj}", env!("CARGO_PKG_VERSION"))
+}
+
+#[cfg(test)]
+mod titeltest {
+    use super::*;
+
+    #[test]
+    fn bara_namn_och_version() {
+        let namn = concat!("Rust-Vyer ", env!("CARGO_PKG_VERSION"));
+        assert_eq!(titeltext(false), namn);
+        assert_eq!(titeltext(true), format!("{namn} *"));
     }
 }

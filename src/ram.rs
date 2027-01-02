@@ -34,10 +34,31 @@ fn rad(ui: &mut Ui, k: &mut Vec<Kmd>, kmd: Kmd, aktiv: bool, pa: Option<bool>) {
     }
 }
 /// Valen i hastighetsmenyn, i sekunder per bild.
-const HASTIGHETER: [f32; 11] = [5.0, 3.0, 1.0, 0.5, 0.2, 0.1, 1.0 / 15.0, 0.04, 1.0 / 30.0, 0.025, 0.02];
+const HASTIGHETER: [f32; 12] = [5.0, 3.0, 2.0, 1.0, 0.5, 0.2, 0.1, 1.0 / 15.0, 0.04, 1.0 / 30.0, 0.025, 0.02];
 
 fn hastighetsnamn(sek: f32) -> String {
-    if sek >= 1.0 { format!("{sek:.0} s/image") } else { format!("{:.0} images/s", 1.0 / sek) }
+    let tal = hastighetstal(sek);
+    format!("{tal} image{}/s", if tal == "1" { "" } else { "s" })
+}
+
+/// Bilder per sekund med högst två decimaler.
+fn hastighetstal(sek: f32) -> String {
+    let t = format!("{:.2}", 1.0 / sek);
+    t.trim_end_matches('0').trim_end_matches('.').to_string()
+}
+
+/// Indraget per nivå när bredden följer innehållet.
+const INDRAG: f32 = 12.0;
+
+/// Smalaste trädet som visar de utfällda raderna (djup, namnets bredd).
+fn auto_tradbredd(rader: impl Iterator<Item = (usize, f32)>) -> f32 {
+    // Marginal, indrag, pil och ikon, namnet och rullisten.
+    rader.map(|(djup, namn)| 17.0 + djup as f32 * INDRAG + 35.0 + namn + 14.0).fold(170.0, f32::max).min(400.0)
+}
+
+/// Raden ligger på vägen till den öppna mappen eller i den. Resten får inte styra bredden.
+fn hor_till(rad: &Path, mapp: &Path) -> bool {
+    mapp.starts_with(rad) || rad.parent() == Some(mapp)
 }
 
 fn undermeny(ui: &mut Ui, namn: &str, f: impl FnOnce(&mut Ui)) {
@@ -59,13 +80,16 @@ impl App {
                 Panel::bottom("status").exact_size(26.0).show_separator_line(false).frame(fast(MORK)).show(ui, |ui| self.statusrad(ui));
             }
             if self.inst.utforskare && !self.inst.gom_tradet {
-                let r = Panel::left("utforskare")
-                    .default_size(self.inst.utforskare_bredd)
-                    .size_range(140.0..=700.0)
-                    .resizable(true)
+                let bredd = self.tradbredd(ui);
+                Panel::left("utforskare")
+                    .exact_size(bredd)
+                    .resizable(false)
                     .frame(fast(MORK))
-                    .show(ui, |ui| self.utforskare(ui, k));
-                self.inst.utforskare_bredd = r.response.rect.width();
+                    .show(ui, |ui| {
+                        let o = ui.max_rect();
+                        self.utforskare(ui, k);
+                        self.tradkant(ui, o);
+                    });
             }
             if self.inst.metadata_dock {
                 Panel::right("metadata").default_size(280.0).size_range(160.0..=700.0).resizable(true).frame(fast(MORK)).show(ui, |ui| {
@@ -132,7 +156,7 @@ impl App {
             }
             return;
         }
-        let bredd = self.inst.utforskare_bredd.min(o.width() - 60.0).max(140.0);
+        let bredd = self.tradbredd(ui).min(o.width() - 60.0).max(140.0);
         let yta = Rect::from_min_size(o.min, vec2(bredd, o.height()));
         let ctx = ui.ctx().clone();
         // Även rörelsen precis innan musen lämnar fönstret räknas.
@@ -177,6 +201,41 @@ impl App {
         let mut barn = ui.new_child(UiBuilder::new().id_salt("gomt_trad").max_rect(yta));
         barn.set_clip_rect(yta);
         self.utforskare(&mut barn, k);
+        // Bredden ändras bara när trädet hålls framme med E, inte när det kikar fram.
+        if self.trad_hall {
+            self.tradkant(ui, yta);
+        }
+    }
+
+    fn tradbredd(&self, ui: &Ui) -> f32 {
+        if self.inst.tradbredd_vald {
+            return self.inst.utforskare_bredd;
+        }
+        let namn = self.inst.trad_rot.as_deref().map(rotetikett).unwrap_or_default();
+        let rader = self.trad.rader(self.inst.trad_rot.as_deref().map(|p| (p, namn.as_str())));
+        let mapp = self.flik().mapp.as_deref();
+        let egna = rader.iter().filter(|r| mapp.is_none_or(|m| hor_till(r.1, m)));
+        auto_tradbredd(egna.map(|r| (r.0, korta(ui, r.2, 14.0, f32::INFINITY).size().x)))
+    }
+
+    /// Högerkanten går att dra; dubbelklick lämnar tillbaka bredden till innehållet.
+    fn tradkant(&mut self, ui: &mut Ui, yta: Rect) {
+        let kant = Rect::from_x_y_ranges(yta.max.x - 6.0..=yta.max.x, yta.y_range());
+        let r = ui.interact(kant, ui.scope_id().with("tradkant"), Sense::click_and_drag());
+        if r.hovered() || r.dragged() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+            ui.painter().vline(yta.max.x - 1.0, yta.y_range(), egui::Stroke::new(2.0, SVAG));
+        }
+        if let Some(p) = r.interact_pointer_pos().filter(|_| r.dragged()) {
+            self.inst.utforskare_bredd = (p.x - yta.min.x).clamp(140.0, 700.0);
+            self.inst.tradbredd_vald = true;
+        }
+        if r.double_clicked() {
+            self.inst.tradbredd_vald = false;
+        }
+        if r.drag_stopped() || r.double_clicked() {
+            self.inst.spara();
+        }
     }
 
     // ---- svävande knappar ----
@@ -385,7 +444,7 @@ impl App {
         }
 
         let sek = self.inst.bildspel_sek;
-        let text = if sek >= 1.0 { format!("{sek:.0} s") } else { format!("{:.0}/s", 1.0 / sek) };
+        let text = format!("{}/s", hastighetstal(sek));
         let hr = Rect::from_center_size(pos2(r.max.x - 108.0 - skjut, y), vec2(52.0, 28.0));
         let mut plats = ui.new_child(UiBuilder::new().id_salt("hastighet").max_rect(hr).layout(Layout::centered_and_justified(egui::Direction::TopDown)));
         tom_knapp(&mut plats, HUVUD);
@@ -723,7 +782,7 @@ impl App {
             let rader = self.trad.rader(rot.as_deref().map(|p| (p, rotnamn.as_str())));
             let yta = Rect::from_min_max(pos2(o.min.x, hr.max.y + 6.0), o.max);
             let djupast = rader.iter().map(|r| r.0).max().unwrap_or(0).max(1);
-            let indrag = ((o.width() - 190.0) / djupast as f32).clamp(5.0, 20.0);
+            let indrag = if self.inst.tradbredd_vald { ((o.width() - 190.0) / djupast as f32).clamp(5.0, 20.0) } else { INDRAG };
             let max_y = (rader.len() as f32 * RAD - yta.height()).max(0.0);
             let rad_av = |m: &Path| rader.iter().position(|r| samma(r.1, m));
             let mut sa = ScrollArea::vertical().auto_shrink(false).id_salt("trad");
@@ -1248,5 +1307,36 @@ pub fn uppgiftsrader(ui: &mut Ui, v: &[(String, String)]) {
                 ui.add(egui::Label::new(t).selectable(true).wrap());
             });
         }
+    }
+}
+
+#[cfg(test)]
+mod hastighetstest {
+    use super::*;
+
+    #[test]
+    fn alla_val_star_i_bilder_per_sekund() {
+        let namn: Vec<_> = HASTIGHETER.iter().take(5).map(|&s| hastighetsnamn(s)).collect();
+        assert_eq!(namn, ["0.2 images/s", "0.33 images/s", "0.5 images/s", "1 image/s", "2 images/s"]);
+    }
+}
+
+#[cfg(test)]
+mod tradbreddtest {
+    use super::*;
+
+    #[test]
+    fn bara_vagen_till_mappen_och_dess_innehall_raknas() {
+        let m = Path::new("a/b");
+        assert!(hor_till(Path::new("a"), m) && hor_till(m, m) && hor_till(Path::new("a/b/c.jpg"), m));
+        assert!(!hor_till(Path::new("a/annan"), m) && !hor_till(Path::new("a/annan/langt-namn.jpg"), m));
+    }
+
+    #[test]
+    fn smalt_men_plats_for_det_som_ar_utfallt() {
+        // Lite innehåll: minsta bredden. Djupare och längre: bredare, men aldrig mer än taket.
+        assert_eq!(auto_tradbredd([(0, 20.0)].into_iter()), 170.0);
+        assert_eq!(auto_tradbredd([(0, 20.0), (5, 100.0)].into_iter()), 17.0 + 60.0 + 35.0 + 100.0 + 14.0);
+        assert_eq!(auto_tradbredd([(9, 500.0)].into_iter()), 400.0);
     }
 }
